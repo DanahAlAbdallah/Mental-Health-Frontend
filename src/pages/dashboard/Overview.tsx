@@ -16,6 +16,7 @@ import { fetchMySessions, updateSessionStatus } from "../../api/sessions";
 import { fetchTherapistSlots } from "../../api/availability";
 import { fetchMyArticles } from "../../api/articles";
 import type { Article, AvailabilitySlot, Session } from "../../types";
+import ConfirmModal from "../../components/ConfirmModal";
 
 // ---------- HELPERS ----------
 
@@ -174,6 +175,11 @@ function Overview() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [showDeclineModal, setShowDeclineModal] = useState(false);
+  const [selectedSessionId, setSelectedSessionId] = useState<string | null>(
+    null,
+  );
 
   // LOAD EVERYTHING AT THE SAME TIME
   useEffect(() => {
@@ -204,8 +210,7 @@ function Overview() {
   }, [user]);
 
   // CONFIRM OR DECLINE A REQUEST DIRECTLY FROM THE OVERVIEW
- async function respond(id: string, status: "confirmed" | "rejected") {
-
+  async function respond(id: string, status: "confirmed" | "rejected") {
     setError("");
     setBusyId(id);
     try {
@@ -394,7 +399,10 @@ function Overview() {
                       </button>
                       <button
                         disabled={busy}
-                        onClick={() => respond(session.id, "rejected")}
+                        onClick={() => {
+                          setSelectedSessionId(session.id);
+                          setShowDeclineModal(true);
+                        }}
                         className="cursor-pointer rounded-lg border border-border px-3 py-1.5 text-xs font-medium text-red-600 hover:bg-red-50 disabled:opacity-60"
                       >
                         Decline
@@ -403,6 +411,26 @@ function Overview() {
                   </li>
                 );
               })}
+
+              {showDeclineModal && selectedSessionId && (
+                <ConfirmModal
+                  title="Decline this session?"
+                  message="Are you sure you want to decline this session request? This action cannot be undone."
+                  confirmText="Decline session"
+                  cancelText="Keep session"
+                  variant="danger"
+                  isLoading={busy}
+                  onCancel={() => {
+                    setShowDeclineModal(false);
+                    setSelectedSessionId(null);
+                  }}
+                  onConfirm={async () => {
+                    await respond(selectedSessionId, "rejected");
+                    setShowDeclineModal(false);
+                    setSelectedSessionId(null);
+                  }}
+                />
+              )}
             </ul>
           )}
         </Panel>

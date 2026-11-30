@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { fetchMySessions, updateSessionStatus } from "../../api/sessions";
 import type { Session } from "../../types";
 import { Link } from "react-router-dom";
+import ConfirmModal from "../../components/ConfirmModal";
 
 type Tab = "requests" | "upcoming" | "history";
 
@@ -45,6 +46,11 @@ function MySessions() {
   const [error, setError] = useState("");
   const [tab, setTab] = useState<Tab>("requests");
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [showConfirmModal, setShowConfirmModal] = useState(false);
+  const [pendingAction, setPendingAction] = useState<{
+    id: string;
+    status: "rejected" | "cancelled";
+  } | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -68,22 +74,23 @@ function MySessions() {
   async function changeStatus(
     id: string,
     status: "confirmed" | "rejected" | "cancelled",
-    confirmMessage?: string,
-  ) {
-    if (confirmMessage && !window.confirm(confirmMessage)) return;
-
+  ): Promise<boolean> {
     setError("");
     setBusyId(id);
+
     try {
       const updated = await updateSessionStatus(id, status);
-      // KEEP THE NAMES THE SERVER ADDED TO THE LIST RESPONSE
+
       setSessions((prev) =>
         prev.map((s) => (s.id === id ? { ...s, ...updated } : s)),
       );
+
+      return true;
     } catch (err) {
       setError(
         err instanceof Error ? err.message : "We couldn't update the session.",
       );
+      return false;
     } finally {
       setBusyId(null);
     }
@@ -119,128 +126,204 @@ function MySessions() {
 
   if (loading) return <p className="text-muted">Loading your sessions...</p>;
 
-  return (
+  
+return (
+  <div className="space-y-6">
+    {/* HEADER */}
     <div>
-      <h1 className="mb-6 text-2xl font-semibold text-heading">My sessions</h1>
+      <h1 className="text-2xl font-semibold text-heading">
+        My Sessions
+      </h1>
+      <p className="mt-1 text-sm text-muted">
+        Manage your appointments and session requests.
+      </p>
+    </div>
 
-      {/* TABS */}
-      <div className="mb-6 flex gap-2 border-b">
-        {tabs.map((t) => (
-          <button
-            key={t.id}
-            onClick={() => setTab(t.id)}
-            className={`-mb-px cursor-pointer border-b-2 px-4 py-2 text-sm font-medium transition ${
-              tab === t.id
-                ? "border-primary text-primary"
-                : "border-transparent text-muted hover:text-heading"
-            }`}
-          >
-            {t.label}
-            <span className="ml-2 rounded-full bg-black/5 px-2 py-0.5 text-xs">
-              {lists[t.id].length}
-            </span>
-          </button>
-        ))}
-      </div>
+    {/* ERROR */}
+    {error && (
+      <p className="rounded-lg bg-red-50 p-3 text-sm text-red-600" role="alert">
+        {error}
+      </p>
+    )}
 
-      {error && (
-        <p className="mb-4 text-sm text-red-600" role="alert">
-          {error}
-        </p>
-      )}
+    {/* TABS */}
+    <div className="flex gap-6 border-b border-border">
+      {tabs.map((t) => (
+        <button
+          key={t.id}
+          onClick={() => setTab(t.id)}
+          className={`-mb-px border-b-2 px-2 py-3 text-sm font-medium transition ${
+            tab === t.id
+              ? "border-primary text-primary"
+              : "border-transparent text-muted hover:text-heading"
+          }`}
+        >
+          {t.label}
+          <span className="ml-2 rounded-full bg-background-soft px-2 py-0.5 text-xs">
+            {lists[t.id].length}
+          </span>
+        </button>
+      ))}
+    </div>
 
-      {/* LIST */}
-      {visible.length === 0 ? (
-        <div className="rounded-xl border border-dashed p-10 text-center text-muted">
+    {/* SESSION LIST */}
+    {visible.length === 0 ? (
+      <div className="rounded-xl border border-dashed border-border bg-white p-10 text-center">
+        <p className="font-medium text-heading">
           {emptyText[tab]}
-        </div>
-      ) : (
-        <ul className="space-y-3">
-          {visible.map((session) => {
-            const badge = statusBadge(session);
-            const busy = busyId === session.id;
-            const canCancel =
-              !hasEnded(session) &&
-              (session.status === "pending" || session.status === "confirmed");
+        </p>
+        <p className="mt-1 text-sm text-muted">
+          Your sessions will appear here.
+        </p>
+      </div>
+    ) : (
+      <div className="space-y-3">
+        {visible.map((session) => {
+          const badge = statusBadge(session);
+          const busy = busyId === session.id;
+          const canCancel =
+            !hasEnded(session) &&
+            (session.status === "pending" ||
+              session.status === "confirmed");
 
-            return (
-              <li
-                key={session.id}
-                className="flex flex-col gap-3 rounded-xl border p-4 sm:flex-row sm:items-center sm:justify-between"
-              >
-                <div className="min-w-0">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <h2 className="font-medium text-heading">
-                      {session.patientName ?? "Client"}
-                    </h2>
-                    <span
-                      className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${badge.className}`}
-                    >
-                      {badge.label}
-                    </span>
-                  </div>
-                  <p className="text-sm text-muted">
-                    {formatDate(session.date)} · {session.startTime} -{" "}
-                    {session.endTime} ·{" "}
-                    {session.sessionType === "online" ? "Online" : "In person"}
+          return (
+            <div
+              key={session.id}
+              className="rounded-xl border border-border bg-white p-5 transition hover:border-primary/40"
+            >
+              {/* CLIENT AND STATUS */}
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h2 className="font-semibold text-heading">
+                    {session.patientName ?? "Client"}
+                  </h2>
+                  <p className="mt-1 text-xs text-muted">
+                    {session.sessionType === "online"
+                      ? "Online session"
+                      : "In-person session"}
                   </p>
                 </div>
 
-                <div className="flex shrink-0 gap-3 text-sm">
-                  <Link
-                    to={`/dashboard/sessions/${session.id}`}
-                    className="rounded-lg border px-3 py-1.5 font-medium text-heading hover:border-primary hover:text-primary"
-                  >
-                    View details
-                  </Link>
-                  {session.status === "pending" && !hasEnded(session) && (
+                <span
+                  className={`rounded-full px-3 py-1 text-xs font-medium ${badge.className}`}
+                >
+                  {badge.label}
+                </span>
+              </div>
+
+              {/* DATE AND TIME */}
+              <div className="mt-4 flex flex-wrap gap-x-6 gap-y-2 text-sm text-muted">
+                <span>
+                  <strong className="text-heading">Date:</strong>{" "}
+                  {formatDate(session.date)}
+                </span>
+                <span>
+                  <strong className="text-heading">Time:</strong>{" "}
+                  {session.startTime} – {session.endTime}
+                </span>
+              </div>
+
+              {/* ACTIONS */}
+              <div className="mt-5 flex flex-wrap items-center gap-2 border-t border-border pt-4">
+                <Link
+                  to={`/dashboard/sessions/${session.id}`}
+                  className="rounded-lg border border-border px-4 py-2 text-sm font-medium text-heading transition hover:border-primary hover:text-primary"
+                >
+                  View details
+                </Link>
+
+                {session.status === "pending" &&
+                  !hasEnded(session) && (
                     <>
                       <button
                         disabled={busy}
-                        onClick={() => changeStatus(session.id, "confirmed")}
-                        className="cursor-pointer rounded-lg bg-primary px-3 py-1.5 font-semibold text-button-text hover:bg-primary-hover disabled:opacity-60"
+                        onClick={() =>
+                          changeStatus(session.id, "confirmed")
+                        }
+                        className="rounded-lg bg-primary px-4 py-2 text-sm font-medium text-white transition hover:bg-primary-hover disabled:opacity-50"
                       >
-                        Confirm
+                        {busy ? "Please wait..." : "Confirm"}
                       </button>
+
                       <button
                         disabled={busy}
-                        onClick={() =>
-                          changeStatus(
-                            session.id,
-                            "rejected",
-                            "Reject this session request?",
-                          )
-                        }
-                        className="cursor-pointer rounded-lg border px-3 py-1.5 font-medium text-red-600 disabled:opacity-60"
+                        onClick={() => {
+                          setPendingAction({
+                            id: session.id,
+                            status: "rejected",
+                          });
+                          setShowConfirmModal(true);
+                        }}
+                        className="rounded-lg border border-red-200 px-4 py-2 text-sm font-medium text-red-600 transition hover:bg-red-50 disabled:opacity-50"
                       >
-                        Reject
+                        Decline
                       </button>
                     </>
                   )}
 
-                  {session.status === "confirmed" && canCancel && (
-                    <button
-                      disabled={busy}
-                      onClick={() =>
-                        changeStatus(
-                          session.id,
-                          "cancelled",
-                          "Cancel this confirmed session? The time slot will become available again.",
-                        )
-                      }
-                      className="cursor-pointer rounded-lg border px-3 py-1.5 font-medium text-red-600 disabled:opacity-60"
-                    >
-                      Cancel session
-                    </button>
-                  )}
-                </div>
-              </li>
-            );
-          })}
-        </ul>
-      )}
-    </div>
-  );
+                {session.status === "confirmed" && canCancel && (
+                  <button
+                    disabled={busy}
+                    onClick={() => {
+                      setPendingAction({
+                        id: session.id,
+                        status: "cancelled",
+                      });
+                      setShowConfirmModal(true);
+                    }}
+                    className="rounded-lg border border-red-200 px-4 py-2 text-sm font-medium text-red-600 transition hover:bg-red-50 disabled:opacity-50"
+                  >
+                    Cancel session
+                  </button>
+                )}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    )}
+
+    {/* CONFIRMATION MODAL */}
+    {showConfirmModal && pendingAction && (
+      <ConfirmModal
+        title={
+          pendingAction.status === "rejected"
+            ? "Decline this session?"
+            : "Cancel this session?"
+        }
+        message={
+          pendingAction.status === "rejected"
+            ? "Are you sure you want to decline this session request?"
+            : "Are you sure you want to cancel? The time slot will become available again."
+        }
+        confirmText={
+          pendingAction.status === "rejected"
+            ? "Decline session"
+            : "Cancel session"
+        }
+        cancelText="Go back"
+        variant="danger"
+        isLoading={busyId === pendingAction.id}
+        onCancel={() => {
+          setShowConfirmModal(false);
+          setPendingAction(null);
+        }}
+        onConfirm={async () => {
+          const success = await changeStatus(
+            pendingAction.id,
+            pendingAction.status,
+          );
+
+          if (success) {
+            setShowConfirmModal(false);
+            setPendingAction(null);
+          }
+        }}
+      />
+    )}
+  </div>
+);
+
 }
 
 export default MySessions;

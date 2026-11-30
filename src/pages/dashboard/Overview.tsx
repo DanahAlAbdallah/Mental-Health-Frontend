@@ -204,10 +204,7 @@ function Overview() {
   }, [user]);
 
   // CONFIRM OR DECLINE A REQUEST DIRECTLY FROM THE OVERVIEW
-  async function respond(id: string, status: "confirmed" | "rejected") {
-    if (status === "rejected" && !window.confirm("Decline this request?")) {
-      return;
-    }
+ async function respond(id: string, status: "confirmed" | "rejected") {
 
     setError("");
     setBusyId(id);

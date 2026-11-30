@@ -17,6 +17,7 @@ import {
 import { useAuth } from "../../context/AuthContext";
 import { fetchSessionById, updateSessionStatus } from "../../api/sessions";
 import type { SessionDetail } from "../../types";
+import ConfirmModal from "../../components/ConfirmModal";
 
 // ---------- HELPERS ----------
 
@@ -64,7 +65,11 @@ function Avatar({
 }) {
   if (url) {
     return (
-      <img src={url} alt="" className={`${size} shrink-0 rounded-full object-cover`} />
+      <img
+        src={url}
+        alt=""
+        className={`${size} shrink-0 rounded-full object-cover`}
+      />
     );
   }
   return (
@@ -110,6 +115,7 @@ function SessionDetails() {
   const [failed, setFailed] = useState(false);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [showDeclineModal, setShowDeclineModal] = useState(false);
 
   const load = useCallback(async () => {
     if (!id) return;
@@ -192,7 +198,8 @@ function SessionDetails() {
 
   const canRespond = isTherapist && session.status === "pending" && upcoming;
   const canCancel =
-    upcoming && (session.status === "pending" || session.status === "confirmed");
+    upcoming &&
+    (session.status === "pending" || session.status === "confirmed");
 
   return (
     <div className={wrapper}>
@@ -216,7 +223,11 @@ function SessionDetails() {
         </div>
 
         <div className="grid gap-3 sm:grid-cols-2">
-          <Fact icon={CalendarDays} label="Date" value={formatDate(session.date)} />
+          <Fact
+            icon={CalendarDays}
+            label="Date"
+            value={formatDate(session.date)}
+          />
           <Fact
             icon={Clock}
             label="Time"
@@ -260,9 +271,7 @@ function SessionDetails() {
                 </button>
                 <button
                   disabled={busy}
-                  onClick={() =>
-                    changeStatus("rejected", "Decline this session request?")
-                  }
+                  onClick={() => setShowDeclineModal(true)}
                   className="cursor-pointer rounded-xl border border-border px-5 py-2.5 text-sm font-medium text-red-600 hover:bg-red-50 disabled:opacity-60"
                 >
                   Decline
@@ -311,7 +320,10 @@ function SessionDetails() {
               {patient.email && (
                 <li className="flex items-center gap-3">
                   <Mail className="h-4 w-4 text-muted" />
-                  <a href={`mailto:${patient.email}`} className="hover:text-primary">
+                  <a
+                    href={`mailto:${patient.email}`}
+                    className="hover:text-primary"
+                  >
                     {patient.email}
                   </a>
                 </li>
@@ -319,7 +331,10 @@ function SessionDetails() {
               {patient.phone && (
                 <li className="flex items-center gap-3">
                   <Phone className="h-4 w-4 text-muted" />
-                  <a href={`tel:${patient.phone}`} className="hover:text-primary">
+                  <a
+                    href={`tel:${patient.phone}`}
+                    className="hover:text-primary"
+                  >
                     {patient.phone}
                   </a>
                 </li>
@@ -338,7 +353,11 @@ function SessionDetails() {
           <h2 className="mb-4 font-semibold text-heading">Your therapist</h2>
 
           <div className="flex items-center gap-4">
-            <Avatar name={therapist.name} url={therapist.avatarUrl} size="h-20 w-20" />
+            <Avatar
+              name={therapist.name}
+              url={therapist.avatarUrl}
+              size="h-20 w-20"
+            />
             <div className="min-w-0">
               <p className="text-lg font-semibold text-heading">
                 {therapist.name}
@@ -379,8 +398,8 @@ function SessionDetails() {
             )}
             {therapist.sessionPrice != null && (
               <li className="flex items-center gap-3">
-                <Wallet className="h-4 w-4 text-muted" />${therapist.sessionPrice}{" "}
-                per session
+                <Wallet className="h-4 w-4 text-muted" />$
+                {therapist.sessionPrice} per session
               </li>
             )}
             {therapist.location && (
@@ -439,7 +458,9 @@ function SessionDetails() {
                         </p>
                         <p className="text-xs text-muted">
                           {past.startTime} - {past.endTime} ·{" "}
-                          {past.sessionType === "online" ? "Online" : "In person"}
+                          {past.sessionType === "online"
+                            ? "Online"
+                            : "In person"}
                         </p>
                       </div>
                       <span
@@ -454,6 +475,21 @@ function SessionDetails() {
             </ul>
           )}
         </section>
+      )}
+      {showDeclineModal && (
+        <ConfirmModal
+          title="Decline this session?"
+          message="Are you sure you want to decline this session request? This action cannot be undone."
+          confirmText="Decline session"
+          cancelText="Keep session"
+          variant="danger"
+          isLoading={loading}
+          onCancel={() => setShowDeclineModal(false)}
+          onConfirm={async () => {
+            await changeStatus("rejected");
+            setShowDeclineModal(false);
+          }}
+        />
       )}
     </div>
   );

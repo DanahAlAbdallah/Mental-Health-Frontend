@@ -135,6 +135,24 @@ function Chip({
   );
 }
 
+function isPastTime(
+  date: string,
+  hour: number,
+  minute: number,
+  period: string,
+): boolean {
+  if (date < todayString()) return true;
+  if (date > todayString()) return false;
+
+  const hour24 = (hour % 12) + (period === "PM" ? 12 : 0);
+  const selectedMinutes = hour24 * 60 + minute;
+
+  const now = new Date();
+  const currentMinutes = now.getHours() * 60 + now.getMinutes();
+
+  return selectedMinutes <= currentMinutes;
+}
+
 // ---------- PAGE ----------
 
 function MyAvailability() {
@@ -148,8 +166,35 @@ function MyAvailability() {
 
   const [date, setDate] = useState(todayString());
   const [startTime, setStartTime] = useState("");
+  const [hour, setHour] = useState("");
+  const [minute, setMinute] = useState("");
+  const [period, setPeriod] = useState("");
   const [duration, setDuration] = useState(60);
   const [weeks, setWeeks] = useState(1);
+
+  function updateStartTime(
+    nextHour: string,
+    nextMinute: string,
+    nextPeriod: string,
+  ) {
+    if (!nextHour || !nextMinute || !nextPeriod) {
+      setStartTime("");
+      return false;
+    }
+
+    if (isPastTime(date, Number(nextHour), Number(nextMinute), nextPeriod)) {
+      setFormError("Please choose a future time.");
+      setStartTime("");
+      return false;
+    }
+
+    const hour24 = (Number(nextHour) % 12) + (nextPeriod === "PM" ? 12 : 0);
+
+    setFormError("");
+    setStartTime(`${String(hour24).padStart(2, "0")}:${nextMinute}`);
+
+    return true;
+  }
 
   // LOAD ALL MY SLOTS (BOOKED OR NOT)
   useEffect(() => {
@@ -172,6 +217,12 @@ function MyAvailability() {
   }, []);
 
   const endTime = startTime ? addMinutes(startTime, duration) : null;
+  const isPastSelectedTime =
+    date === todayString() &&
+    !!hour &&
+    !!minute &&
+    !!period &&
+    isPastTime(date, Number(hour), Number(minute), period);
 
   // ADD ONE SLOT, OR THE SAME SLOT REPEATED WEEKLY
   async function handleSubmit(e: React.FormEvent) {
@@ -180,9 +231,13 @@ function MyAvailability() {
     setSuccess("");
 
     if (!date) return setFormError("Please choose a date");
+
+    if (date < todayString()) {
+      return setFormError("You cannot add availability for a past date.");
+    }
+
     if (!startTime) return setFormError("Please choose a start time");
     if (!endTime) return setFormError("This session would run past midnight");
-
     if (date === todayString()) {
       const now = new Date();
       const nowTime = `${String(now.getHours()).padStart(2, "0")}:${String(
@@ -238,6 +293,9 @@ function MyAvailability() {
           : ""),
     );
     setStartTime("");
+    setHour("");
+    setMinute("");
+    setPeriod("");
   }
 
   async function handleDelete(id: string) {
@@ -367,19 +425,151 @@ function MyAvailability() {
           </div>
 
           <div>
-            <label
-              htmlFor="startTime"
-              className="mb-1.5 block text-sm font-medium text-heading"
-            >
+            <label className="mb-1.5 block text-sm font-medium text-heading">
               Start time
             </label>
-            <input
-              id="startTime"
-              type="time"
-              value={startTime}
-              onChange={(e) => setStartTime(e.target.value)}
-              className={inputClass}
-            />
+
+            <div className="grid grid-cols-3 gap-2">
+              {/* HOUR */}
+              <select
+                value={hour}
+                onChange={(e) => {
+                  const next = e.target.value;
+
+                  setHour(next);
+
+                  if (next && minute && period) {
+                    const hour24 =
+                      (Number(next) % 12) + (period === "PM" ? 12 : 0);
+
+                    if (
+                      isPastTime(date, Number(next), Number(minute), period)
+                    ) {
+                      setStartTime("");
+                      setFormError("Please choose a future time.");
+                      return;
+                    }
+
+                    setStartTime(
+                      `${String(hour24).padStart(2, "0")}:${minute}`,
+                    );
+                    setFormError("");
+                  } else {
+                    setStartTime("");
+                    setFormError("");
+                  }
+                }}
+                className={inputClass}
+              >
+                <option value="">Hour</option>
+                {Array.from({ length: 12 }, (_, i) => i + 1).map((h) => (
+                  <option
+                    key={h}
+                    value={String(h)}
+                    disabled={
+                      !!period &&
+                      Array.from({ length: 60 }, (_, m) =>
+                        isPastTime(date, h, m, period),
+                      ).every(Boolean)
+                    }
+                  >
+                    {String(h).padStart(2, "0")}
+                  </option>
+                ))}
+              </select>
+
+              {/* MINUTE */}
+              <select
+                value={minute}
+                onChange={(e) => {
+                  const next = e.target.value;
+
+                  setMinute(next);
+
+                  if (hour && next && period) {
+                    const isPast = isPastTime(
+                      date,
+                      Number(hour),
+                      Number(next),
+                      period,
+                    );
+
+                    if (isPast) {
+                      setStartTime("");
+                      setFormError("Please choose a future time.");
+                      return;
+                    }
+
+                    const hour24 =
+                      (Number(hour) % 12) + (period === "PM" ? 12 : 0);
+
+                    setStartTime(`${String(hour24).padStart(2, "0")}:${next}`);
+                    setFormError("");
+                  }
+                }}
+                className={inputClass}
+              >
+                <option value="">Minute</option>
+                {Array.from({ length: 60 }, (_, i) => i).map((m) => (
+                  <option
+                    key={m}
+                    value={String(m).padStart(2, "0")}
+                    disabled={
+                      !!hour &&
+                      !!period &&
+                      isPastTime(date, Number(hour), m, period)
+                    }
+                  >
+                    {String(m).padStart(2, "0")}
+                  </option>
+                ))}
+              </select>
+
+              {/* AM / PM */}
+              <select
+                value={period}
+                onChange={(e) => {
+                  const next = e.target.value;
+
+                  setPeriod(next);
+
+                  if (hour && minute && next) {
+                    const hour24 =
+                      (Number(hour) % 12) + (next === "PM" ? 12 : 0);
+
+                    const selectedTime = `${String(hour24).padStart(2, "0")}:${minute}`;
+
+                    if (isPastTime(date, Number(hour), Number(minute), next)) {
+                      setStartTime("");
+                      setFormError("Please choose a future time.");
+                      return;
+                    }
+
+                    setStartTime(selectedTime);
+                    setFormError("");
+                  } else {
+                    setStartTime("");
+                  }
+                }}
+                className={inputClass}
+              >
+                <option value="">AM / PM</option>
+                {["AM", "PM"].map((p) => (
+                  <option
+                    key={p}
+                    value={p}
+                    disabled={Array.from({ length: 12 }, (_, i) => i + 1).every(
+                      (h) =>
+                        Array.from({ length: 60 }, (_, m) =>
+                          isPastTime(date, h, m, p),
+                        ).every(Boolean),
+                    )}
+                  >
+                    {p}
+                  </option>
+                ))}
+              </select>
+            </div>
           </div>
         </div>
 
@@ -449,8 +639,8 @@ function MyAvailability() {
 
         <button
           type="submit"
-          disabled={saving}
-          className="mt-5 cursor-pointer rounded-xl bg-primary px-6 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:-translate-y-0.5 hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-70"
+          disabled={saving || isPastSelectedTime || !startTime}
+          className="mt-5 cursor-pointer rounded-xl bg-primary px-6 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:-translate-y-0.5 hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:translate-y-0"
         >
           {saving ? "Adding..." : weeks > 1 ? `Add ${weeks} slots` : "Add slot"}
         </button>

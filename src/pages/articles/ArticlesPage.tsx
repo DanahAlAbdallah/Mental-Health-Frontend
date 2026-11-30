@@ -35,7 +35,7 @@ function ArticlesPage() {
   const canAddArticle = user?.role === "therapist" || user?.role === "admin";
 
   return (
-    <div className="min-h-screen bg-background px-4 py-10 sm:px-6 lg:px-10">
+    <div className="min-h-screen bg-white px-4 py-10 sm:px-6 lg:px-10">
       <div className="mx-auto max-w-6xl space-y-8">
         {/* HEADER */}
         <header className="flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">

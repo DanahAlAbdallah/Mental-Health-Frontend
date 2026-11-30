@@ -27,7 +27,7 @@ export default function ArticleDetailPage() {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-background px-4 py-10 sm:px-6">
+      <div className="min-h-screen bg-white px-4 py-10 sm:px-6">
         <div className="mx-auto max-w-3xl animate-pulse space-y-6">
           <div className="h-5 w-32 rounded bg-black/5" />
           <div className="h-6 w-24 rounded-full bg-black/5" />
@@ -66,7 +66,7 @@ export default function ArticleDetailPage() {
   const paragraphs = toParagraphs(article.content);
 
   return (
-    <div className="min-h-screen bg-background">
+    <div className="min-h-screen bg-white">
       {/* READING PROGRESS */}
       <div className="fixed left-0 top-0 z-[60] h-1 w-full bg-transparent">
         <div
@@ -76,7 +76,7 @@ export default function ArticleDetailPage() {
       </div>
 
       {/* TOP BAND */}
-      <div className="bg-gradient-to-b from-primary/10 to-transparent px-4 pb-2 pt-8 sm:px-6 lg:px-10">
+      <div className="bg-white px-4 pb-2 pt-8 sm:px-6 lg:px-10">
         <div className="mx-auto max-w-3xl">
           <Link
             to="/articles"

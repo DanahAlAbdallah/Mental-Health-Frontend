@@ -64,7 +64,7 @@ function TherapistsPage() {
 
   // THERAPISTS PAGE DESIGN
   return (
-    <div className="min-h-screen bg-background px-4 py-10 sm:px-6 lg:px-10">
+    <div className="min-h-screen bg-white px-4 py-10 sm:px-6 lg:px-10">
       <div className="mx-auto max-w-6xl space-y-8">
 
         {/* HEADER */}

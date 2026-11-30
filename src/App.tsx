@@ -29,50 +29,48 @@ import { useAuth } from "./context/AuthContext";
 
 function App() {
   const location = useLocation();
-const { user } = useAuth();
+  const { user } = useAuth();
+  const sidebarPages = ["/profile", "/articles", "/therapists"];
+
   const showNavbar =
-    location.pathname !== "/login" && location.pathname !== "/signup" &&   user?.role !== "therapist";;
+    location.pathname !== "/login" &&
+    location.pathname !== "/signup" &&
+    user?.role !== "therapist" &&
+    !(user && sidebarPages.includes(location.pathname));
 
   return (
     <>
       {showNavbar && <Navbar />}
       <ProfileReminder />
+
       <Routes>
         {/* LANDING PAGE */}
         <Route path="/" element={<LandingPage />} />
 
-        {/* LOGIN PAGE */}
+        {/* AUTH */}
         <Route path="/login" element={<LoginPage />} />
-
-        {/* SIGNUP */}
         <Route path="/signup" element={<SignupPage />} />
-
-        {/* VERIFY EMAIL */}
         <Route path="/verify-email" element={<VerifyEmail />} />
-
-        {/* FORGET PASSWORD */}
         <Route path="/forgot-password" element={<ForgotPassword />} />
-
-        {/* RESET PASSWORD */}
         <Route path="/reset-password" element={<ResetPassword />} />
 
-        <Route element={<RequireAuth />}>
-          <Route path="/profile" element={<Profile />} />
+        {/* SHARED PAGES - CLIENTS AND THERAPISTS */}
+        <Route element={<DashboardLayout />}>
+          <Route element={<RequireAuth />}>
+            <Route path="/profile" element={<Profile />} />
+          </Route>
+
+          <Route path="/articles" element={<ArticlesPage />} />
+          <Route path="/therapists" element={<TherapistsPage />} />
         </Route>
-        {/* --------------------------------ARTICLES ROUTES------------------------- */}
 
-        {/* MAIN ARTICLES PAGE */}
-        <Route path="/articles" element={<ArticlesPage />} />
-
-        {/* ARTICLE DETAIL PAGE */}
+        {/* ARTICLE DETAILS */}
         <Route path="/articles/:id" element={<ArticleDetailPage />} />
 
-        {/* THERAPIST SESSIONS */}
-
+        {/* THERAPIST DETAILS */}
         <Route path="/therapists/:id" element={<TherapistDetailPage />} />
-        <Route path="/therapists" element={<TherapistsPage />} />
 
-        {/* THERAPIST ROUTES */}
+        {/* THERAPIST DASHBOARD */}
         <Route element={<TherapistRoute />}>
           <Route path="/dashboard" element={<DashboardLayout />}>
             <Route index element={<Overview />} />

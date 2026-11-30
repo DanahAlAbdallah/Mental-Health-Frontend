@@ -2,6 +2,7 @@ import { Link, NavLink, useNavigate } from "react-router-dom";
 import { useAuth } from "../../context/AuthContext";
 import {
   dashboardLinks,
+  clientLinks,
   exploreLinks,
   generalLinks,
 } from "../../hooks/dashboard/dashboardLinks";
@@ -9,14 +10,20 @@ import { LogOut } from "lucide-react";
 import LOGO from "../../assets/LOGO-TRNS.png";
 
 function Sidebar() {
-  const { logout } = useAuth();
+  const { user, logout } = useAuth();
   const navigate = useNavigate();
+
+  const workspaceLinks =
+    user?.role === "therapist" ? dashboardLinks : clientLinks;
 
   return (
     <aside className="md:sticky md:w-64 md:shrink-0">
       <div className="rounded-2xl md:border md:border-primary/15 md:p-4 md:shadow-sm">
-        {/*WEBSITE LOGO */}
-        <Link to="/dashboard" className="mb-6 flex items-center justify-center">
+        {/* WEBSITE LOGO */}
+        <Link
+          to={user?.role === "therapist" ? "/dashboard" : "/my-sessions"}
+          className="mb-6 flex items-center justify-center"
+        >
           <img
             src={LOGO}
             alt="EUPHORIA"
@@ -24,14 +31,13 @@ function Sidebar() {
           />
         </Link>
 
-        {/*SIDEBAR LINKS */}
         <nav className="flex gap-2 overflow-x-auto pb-1 md:flex-col md:gap-1 md:overflow-visible md:pb-0">
-          {/* WORKSPACE = OVERVIEW + MY ARTICLES + MY SESSIONS + MY AVAILABILITY*/}
+          {/* WORKSPACE */}
           <p className="px-4 pb-2 pt-2 text-xs font-semibold uppercase tracking-wider text-muted">
             Workspace
           </p>
 
-          {dashboardLinks.map(({ to, label, icon: Icon, end }) => (
+          {workspaceLinks.map(({ to, label, icon: Icon, end }) => (
             <NavLink
               key={to}
               to={to}
@@ -49,7 +55,7 @@ function Sidebar() {
             </NavLink>
           ))}
 
-          {/* EXPLORE = ARTICLES + THERAPISTS*/}
+          {/* EXPLORE */}
           <div className="my-3 border-t border-primary/15 pt-3">
             <p className="px-4 pb-2 text-xs font-semibold uppercase tracking-wider text-muted">
               Explore
@@ -73,13 +79,13 @@ function Sidebar() {
             ))}
           </div>
 
-          {/* GENERAL = PROFILE + LOGOUT */}
+          {/* GENERAL */}
           <div className="my-3 border-t border-primary/15 pt-3">
             <p className="px-4 pb-2 text-xs font-semibold uppercase tracking-wider text-muted">
               General
             </p>
+
             {generalLinks.map(({ to, label, icon: Icon }) => (
-              // PROFILE
               <NavLink
                 key={to}
                 to={to}

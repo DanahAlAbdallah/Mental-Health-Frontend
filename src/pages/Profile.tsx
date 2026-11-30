@@ -1,15 +1,19 @@
 import { useEffect, useState } from "react";
-
 import { useAuth } from "../context/AuthContext";
-
 import {
   fetchMyProfile,
   updateMyProfile,
   updateMyUser,
   uploadMyAvatar,
 } from "../api/users";
-
 import type { TherapistProfile } from "../types";
+import {
+  getCountries,
+  getCountryCallingCode,
+  parsePhoneNumberFromString,
+  isValidPhoneNumber,
+  type CountryCode,
+} from "libphonenumber-js";
 
 type ProfileForm = {
   name: string;
@@ -41,12 +45,9 @@ const initialForm: ProfileForm = {
 
 function Profile() {
   const { user, updateUser } = useAuth();
-
   const [form, setForm] = useState<ProfileForm>(initialForm);
-
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
-
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
 
@@ -54,9 +55,10 @@ function Profile() {
   const [selectedPhoto, setSelectedPhoto] = useState<File | null>(null);
   const [photoPreview, setPhotoPreview] = useState("");
   const [uploadingPhoto, setUploadingPhoto] = useState(false);
-
   const isTherapist = user?.role === "therapist";
 
+  // PHONE STATE
+  const [phoneCountry, setPhoneCountry] = useState<CountryCode>("LB");
   // LOAD PROFILE INFORMATION
   useEffect(() => {
     let active = true;
@@ -78,31 +80,28 @@ function Profile() {
         }
 
         if (!active) return;
+        const parsedPhone = user.phone
+          ? parsePhoneNumberFromString(user.phone)
+          : undefined;
 
+        setPhoneCountry(parsedPhone?.country ?? "LB");
         setForm({
           name: user.name ?? "",
           email: user.email ?? "",
-          phone: user.phone ?? "",
+          phone: parsedPhone?.nationalNumber ?? user.phone ?? "",
           avatarUrl: user.avatarUrl ?? "",
-
           bio: therapistProfile?.bio ?? "",
-
           specialties: therapistProfile?.specialties?.join(", ") ?? "",
-
           yearsOfExperience:
             therapistProfile?.yearsOfExperience != null
               ? String(therapistProfile.yearsOfExperience)
               : "",
-
           languages: therapistProfile?.languages?.join(", ") ?? "",
-
           sessionPrice:
             therapistProfile?.sessionPrice != null
               ? String(therapistProfile.sessionPrice)
               : "",
-
           sessionType: therapistProfile?.sessionType ?? "both",
-
           location: therapistProfile?.location ?? "",
         });
       } catch {
@@ -157,7 +156,6 @@ function Profile() {
   // SELECT AND VALIDATE PROFILE PHOTO
   function handlePhotoChange(event: React.ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
-  
 
     if (!file) return;
 
@@ -213,6 +211,20 @@ function Profile() {
 
     if (!user) return;
 
+    // VALIDATE PHONE NUMBER
+    const phoneValue = form.phone.trim();
+
+    if (phoneValue && !isValidPhoneNumber(phoneValue, phoneCountry)) {
+      setError("Please enter a valid phone number for the selected country.");
+      setSuccess("");
+      return;
+    }
+
+    // FORMAT PHONE NUMBER WITH COUNTRY CODE
+    const formattedPhone = phoneValue
+      ? (parsePhoneNumberFromString(phoneValue, phoneCountry)?.number ?? null)
+      : null;
+
     setSaving(true);
     setError("");
     setSuccess("");
@@ -221,7 +233,7 @@ function Profile() {
       // UPDATE GENERAL ACCOUNT INFORMATION
       const updatedUser = await updateMyUser({
         name: form.name.trim(),
-        phone: form.phone.trim() || null,
+        phone: formattedPhone,
         avatarUrl: form.avatarUrl.trim() || null,
       });
 
@@ -234,7 +246,6 @@ function Profile() {
 
         const therapistData: TherapistProfile = {
           userId: user.id,
-
           bio: form.bio.trim(),
 
           specialties: form.specialties
@@ -253,7 +264,6 @@ function Profile() {
             price === "" ? undefined : Math.round(Number(price) * 100) / 100,
 
           sessionType: form.sessionType,
-
           location: form.location.trim() || undefined,
         };
 
@@ -269,7 +279,6 @@ function Profile() {
       setSaving(false);
     }
   }
-
   // LOADING STATE
   if (loading) {
     return (
@@ -295,314 +304,374 @@ function Profile() {
 
   const displayedPhoto = photoPreview || form.avatarUrl;
 
-return (
-  <main className="min-h-screen bg-white px-4 py-10 sm:px-6 lg:px-8">
-    <div className="mx-auto max-w-4xl space-y-7">
+  return (
+    <main className="min-h-screen bg-white px-4 py-10 sm:px-6 lg:px-8">
+      <div className="mx-auto max-w-4xl space-y-7">
+        {/* PAGE HEADER */}
+        <header>
+          <h1 className="text-2xl font-semibold text-heading">My Profile</h1>
+          <p className="mt-1 text-sm text-muted">
+            Manage your personal information and account details.
+          </p>
+        </header>
 
-      {/* PAGE HEADER */}
-      <header>
-        <h1 className="text-2xl font-semibold text-heading">
-          My Profile
-        </h1>
-        <p className="mt-1 text-sm text-muted">
-          Manage your personal information and account details.
-        </p>
-      </header>
-
-      <form onSubmit={handleSubmit} className="space-y-6">
-
-        {/* PROFILE CARD */}
-        <section className="rounded-2xl border border-gray-100 bg-white p-6 shadow-sm">
-          <h2 className="mb-5 text-base font-semibold text-heading">
-            Profile
-          </h2>
-
-          <div className="flex flex-col gap-5 sm:flex-row sm:items-center">
-            <div className="flex flex-col items-center gap-3">
-              {displayedPhoto ? (
-                <img
-                  src={displayedPhoto}
-                  alt="Profile"
-                  className="h-20 w-20 rounded-full object-cover"
-                />
-              ) : (
-                <div className="flex h-20 w-20 items-center justify-center rounded-full bg-primary/10 text-2xl font-semibold text-primary">
-                  {form.name.trim().charAt(0).toUpperCase() || "U"}
-                </div>
-              )}
-
-              <label
-                htmlFor="profilePhoto"
-                className="cursor-pointer text-sm font-medium text-primary hover:text-primary-hover"
-              >
-                Change photo
-              </label>
-
-              <input
-                id="profilePhoto"
-                type="file"
-                accept="image/jpeg,image/png,image/webp"
-                onChange={handlePhotoChange}
-                className="hidden"
-              />
-
-              {selectedPhoto && (
-                <button
-                  type="button"
-                  onClick={handleUploadPhoto}
-                  disabled={uploadingPhoto}
-                  className="rounded-lg bg-primary px-4 py-2 text-xs font-medium text-white transition hover:bg-primary-hover disabled:opacity-60"
-                >
-                  {uploadingPhoto ? "Uploading..." : "Upload photo"}
-                </button>
-              )}
-            </div>
-
-            <div className="text-center sm:text-left">
-              <h3 className="text-lg font-semibold text-heading">
-                {form.name || "Your name"}
-              </h3>
-              <p className="mt-1 text-sm capitalize text-muted">
-                {user.role}
-              </p>
-              <p className="mt-1 break-all text-sm text-muted">
-                {form.email}
-              </p>
-              <p className="mt-2 text-xs text-muted">
-                JPG, PNG or WEBP. Maximum 5 MB.
-              </p>
-            </div>
-          </div>
-        </section>
-
-        {/* PERSONAL INFORMATION */}
-        <section className="rounded-2xl border border-gray-100 bg-white p-6 shadow-sm">
-          <h2 className="mb-5 text-base font-semibold text-heading">
-            Personal information
-          </h2>
-
-          <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
-            <div className="space-y-2">
-              <label htmlFor="name" className="text-sm font-medium text-heading">
-                Full name
-              </label>
-              <input
-                id="name"
-                name="name"
-                value={form.name}
-                onChange={handleChange}
-                className={inputClass}
-                placeholder="Enter your full name"
-                required
-                maxLength={100}
-              />
-            </div>
-
-            <div className="space-y-2">
-              <label htmlFor="email" className="text-sm font-medium text-heading">
-                Email address
-              </label>
-              <input
-                id="email"
-                type="email"
-                value={form.email}
-                className={`${inputClass} cursor-not-allowed opacity-60`}
-                disabled
-              />
-              <p className="text-xs text-muted">
-                Email changes are disabled here.
-              </p>
-            </div>
-
-            <div className="space-y-2 sm:col-span-2">
-              <label htmlFor="phone" className="text-sm font-medium text-heading">
-                Phone number
-              </label>
-              <input
-                id="phone"
-                name="phone"
-                type="tel"
-                value={form.phone}
-                onChange={handleChange}
-                className={inputClass}
-                placeholder="+961 XX XXX XXX"
-                maxLength={30}
-              />
-            </div>
-          </div>
-        </section>
-
-        {/* THERAPIST INFORMATION */}
-        {isTherapist && (
+        <form onSubmit={handleSubmit} className="space-y-6">
+          {/* PROFILE CARD */}
           <section className="rounded-2xl border border-gray-100 bg-white p-6 shadow-sm">
-            <h2 className="mb-1 text-base font-semibold text-heading">
-              Professional information
+            <h2 className="mb-5 text-base font-semibold text-heading">
+              Profile
             </h2>
-            <p className="mb-5 text-sm text-muted">
-              Help clients learn more about your experience and services.
-            </p>
 
-            <div className="space-y-5">
-              <div className="space-y-2">
-                <label htmlFor="bio" className="text-sm font-medium text-heading">
-                  Professional bio
+            <div className="flex flex-col gap-5 sm:flex-row sm:items-center">
+              <div className="flex flex-col items-center gap-3">
+                {displayedPhoto ? (
+                  <img
+                    src={displayedPhoto}
+                    alt="Profile"
+                    className="h-20 w-20 rounded-full object-cover"
+                  />
+                ) : (
+                  <div className="flex h-20 w-20 items-center justify-center rounded-full bg-primary/10 text-2xl font-semibold text-primary">
+                    {form.name.trim().charAt(0).toUpperCase() || "U"}
+                  </div>
+                )}
+
+                <label
+                  htmlFor="profilePhoto"
+                  className="cursor-pointer text-sm font-medium text-primary hover:text-primary-hover"
+                >
+                  Change photo
                 </label>
-                <textarea
-                  id="bio"
-                  name="bio"
-                  value={form.bio}
-                  onChange={handleChange}
-                  className={`${inputClass} min-h-32 resize-y`}
-                  placeholder="Introduce yourself and describe your approach to therapy..."
-                  maxLength={1000}
-                  required
+
+                <input
+                  id="profilePhoto"
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp"
+                  onChange={handlePhotoChange}
+                  className="hidden"
                 />
-                <p className="text-right text-xs text-muted">
-                  {form.bio.length}/1000 characters
-                </p>
+
+                {selectedPhoto && (
+                  <button
+                    type="button"
+                    onClick={handleUploadPhoto}
+                    disabled={uploadingPhoto}
+                    className="rounded-lg bg-primary px-4 py-2 text-xs font-medium text-white transition hover:bg-primary-hover disabled:opacity-60"
+                  >
+                    {uploadingPhoto ? "Uploading..." : "Upload photo"}
+                  </button>
+                )}
               </div>
 
+              <div className="text-center sm:text-left">
+                <h3 className="text-lg font-semibold text-heading">
+                  {form.name || "Your name"}
+                </h3>
+                <p className="mt-1 text-sm capitalize text-muted">
+                  {user.role}
+                </p>
+                <p className="mt-1 break-all text-sm text-muted">
+                  {form.email}
+                </p>
+                <p className="mt-2 text-xs text-muted">
+                  JPG, PNG or WEBP. Maximum 5 MB.
+                </p>
+              </div>
+            </div>
+          </section>
+
+          {/* PERSONAL INFORMATION */}
+          <section className="rounded-2xl border border-gray-100 bg-white p-6 shadow-sm">
+            <h2 className="mb-5 text-base font-semibold text-heading">
+              Personal information
+            </h2>
+
+            <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
               <div className="space-y-2">
-                <label htmlFor="specialties" className="text-sm font-medium text-heading">
-                  Specialties
+                <label
+                  htmlFor="name"
+                  className="text-sm font-medium text-heading"
+                >
+                  Full name
                 </label>
                 <input
-                  id="specialties"
-                  name="specialties"
-                  value={form.specialties}
+                  id="name"
+                  name="name"
+                  value={form.name}
                   onChange={handleChange}
                   className={inputClass}
-                  placeholder="Anxiety, stress, relationships"
+                  placeholder="Enter your full name"
                   required
+                  maxLength={100}
+                />
+              </div>
+
+              <div className="space-y-2">
+                <label
+                  htmlFor="email"
+                  className="text-sm font-medium text-heading"
+                >
+                  Email address
+                </label>
+                <input
+                  id="email"
+                  type="email"
+                  value={form.email}
+                  className={`${inputClass} cursor-not-allowed opacity-60`}
+                  disabled
                 />
                 <p className="text-xs text-muted">
-                  Separate specialties with commas.
+                  Email changes are disabled here.
                 </p>
               </div>
 
-              <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
-                <div className="space-y-2">
-                  <label htmlFor="yearsOfExperience" className="text-sm font-medium text-heading">
-                    Years of experience
-                  </label>
+              <div className="space-y-2 sm:col-span-2">
+                <label className="text-sm font-medium text-heading">
+                  Phone number
+                </label>
+
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-[1fr_1.5fr]">
+                  {/* COUNTRY SELECTOR */}
+                  <select
+                    value={phoneCountry}
+                    onChange={(e) =>
+                      setPhoneCountry(e.target.value as CountryCode)
+                    }
+                    className={inputClass}
+                  >
+                    {getCountries()
+                      .sort((a, b) =>
+                        new Intl.DisplayNames(["en"], { type: "region" })
+                          .of(a)!
+                          .localeCompare(
+                            new Intl.DisplayNames(["en"], {
+                              type: "region",
+                            }).of(b)!,
+                          ),
+                      )
+                      .map((country) => (
+                        <option key={country} value={country}>
+                          {new Intl.DisplayNames(["en"], {
+                            type: "region",
+                          }).of(country)}{" "}
+                          (+{getCountryCallingCode(country)})
+                        </option>
+                      ))}
+                  </select>
+
+                  {/* PHONE NUMBER */}
                   <input
-                    id="yearsOfExperience"
-                    name="yearsOfExperience"
-                    type="number"
-                    min="0"
-                    max="70"
-                    step="1"
-                    value={form.yearsOfExperience}
+                    id="phone"
+                    name="phone"
+                    type="tel"
+                    inputMode="numeric"
+                    value={form.phone}
                     onChange={handleChange}
                     className={inputClass}
-                    placeholder="e.g. 5"
+                    placeholder="Enter your phone number"
+                    maxLength={20}
                   />
                 </div>
 
+                <p className="text-xs text-muted">
+                  Select your country and enter your number without the country
+                  code. The number length will be validated according to your
+                  country.
+                </p>
+              </div>
+            </div>
+          </section>
+
+          {/* THERAPIST INFORMATION */}
+          {isTherapist && (
+            <section className="rounded-2xl border border-gray-100 bg-white p-6 shadow-sm">
+              <h2 className="mb-1 text-base font-semibold text-heading">
+                Professional information
+              </h2>
+              <p className="mb-5 text-sm text-muted">
+                Help clients learn more about your experience and services.
+              </p>
+
+              <div className="space-y-5">
                 <div className="space-y-2">
-                  <label htmlFor="languages" className="text-sm font-medium text-heading">
-                    Languages
+                  <label
+                    htmlFor="bio"
+                    className="text-sm font-medium text-heading"
+                  >
+                    Professional bio
                   </label>
-                  <input
-                    id="languages"
-                    name="languages"
-                    value={form.languages}
+                  <textarea
+                    id="bio"
+                    name="bio"
+                    value={form.bio}
                     onChange={handleChange}
-                    className={inputClass}
-                    placeholder="Arabic, English, French"
+                    className={`${inputClass} min-h-32 resize-y`}
+                    placeholder="Introduce yourself and describe your approach to therapy..."
+                    maxLength={1000}
+                    required
                   />
-                  <p className="text-xs text-muted">
-                    Separate languages with commas.
+                  <p className="text-right text-xs text-muted">
+                    {form.bio.length}/1000 characters
                   </p>
                 </div>
 
                 <div className="space-y-2">
-                  <label htmlFor="sessionPrice" className="text-sm font-medium text-heading">
-                    Session price ($)
-                  </label>
-                  <input
-                    id="sessionPrice"
-                    name="sessionPrice"
-                    type="number"
-                    min="0"
-                    step="0.01"
-                    value={form.sessionPrice}
-                    onChange={handleChange}
-                    className={inputClass}
-                    placeholder="Enter your session price"
-                  />
-                </div>
-
-                <div className="space-y-2">
-                  <label htmlFor="sessionType" className="text-sm font-medium text-heading">
-                    Session type
-                  </label>
-                  <select
-                    id="sessionType"
-                    name="sessionType"
-                    value={form.sessionType}
-                    onChange={handleChange}
-                    className={inputClass}
+                  <label
+                    htmlFor="specialties"
+                    className="text-sm font-medium text-heading"
                   >
-                    <option value="online">Online</option>
-                    <option value="in-person">In person</option>
-                    <option value="both">Online and in person</option>
-                  </select>
-                </div>
-
-                <div className="space-y-2 sm:col-span-2">
-                  <label htmlFor="location" className="text-sm font-medium text-heading">
-                    Location
+                    Specialties
                   </label>
                   <input
-                    id="location"
-                    name="location"
-                    value={form.location}
+                    id="specialties"
+                    name="specialties"
+                    value={form.specialties}
                     onChange={handleChange}
                     className={inputClass}
-                    placeholder="e.g. Nabatieh, Lebanon"
+                    placeholder="Anxiety, stress, relationships"
+                    required
                   />
+                  <p className="text-xs text-muted">
+                    Separate specialties with commas.
+                  </p>
+                </div>
+
+                <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
+                  <div className="space-y-2">
+                    <label
+                      htmlFor="yearsOfExperience"
+                      className="text-sm font-medium text-heading"
+                    >
+                      Years of experience
+                    </label>
+                    <input
+                      id="yearsOfExperience"
+                      name="yearsOfExperience"
+                      type="number"
+                      min="0"
+                      max="70"
+                      step="1"
+                      value={form.yearsOfExperience}
+                      onChange={handleChange}
+                      className={inputClass}
+                      placeholder="e.g. 5"
+                    />
+                  </div>
+
+                  <div className="space-y-2">
+                    <label
+                      htmlFor="languages"
+                      className="text-sm font-medium text-heading"
+                    >
+                      Languages
+                    </label>
+                    <input
+                      id="languages"
+                      name="languages"
+                      value={form.languages}
+                      onChange={handleChange}
+                      className={inputClass}
+                      placeholder="Arabic, English, French"
+                    />
+                    <p className="text-xs text-muted">
+                      Separate languages with commas.
+                    </p>
+                  </div>
+
+                  <div className="space-y-2">
+                    <label
+                      htmlFor="sessionPrice"
+                      className="text-sm font-medium text-heading"
+                    >
+                      Session price ($)
+                    </label>
+                    <input
+                      id="sessionPrice"
+                      name="sessionPrice"
+                      type="number"
+                      min="0"
+                      step="0.01"
+                      value={form.sessionPrice}
+                      onChange={handleChange}
+                      className={inputClass}
+                      placeholder="Enter your session price"
+                    />
+                  </div>
+
+                  <div className="space-y-2">
+                    <label
+                      htmlFor="sessionType"
+                      className="text-sm font-medium text-heading"
+                    >
+                      Session type
+                    </label>
+                    <select
+                      id="sessionType"
+                      name="sessionType"
+                      value={form.sessionType}
+                      onChange={handleChange}
+                      className={inputClass}
+                    >
+                      <option value="online">Online</option>
+                      <option value="in-person">In person</option>
+                      <option value="both">Online and in person</option>
+                    </select>
+                  </div>
+
+                  <div className="space-y-2 sm:col-span-2">
+                    <label
+                      htmlFor="location"
+                      className="text-sm font-medium text-heading"
+                    >
+                      Location
+                    </label>
+                    <input
+                      id="location"
+                      name="location"
+                      value={form.location}
+                      onChange={handleChange}
+                      className={inputClass}
+                      placeholder="e.g. Nabatieh, Lebanon"
+                    />
+                  </div>
                 </div>
               </div>
-            </div>
-          </section>
-        )}
+            </section>
+          )}
 
-        {/* FEEDBACK */}
-        {error && (
-          <p
-            role="alert"
-            className="rounded-xl border border-red-100 bg-red-50 px-4 py-3 text-sm text-red-700"
-          >
-            {error}
-          </p>
-        )}
+          {/* FEEDBACK */}
+          {error && (
+            <p
+              role="alert"
+              className="rounded-xl border border-red-100 bg-red-50 px-4 py-3 text-sm text-red-700"
+            >
+              {error}
+            </p>
+          )}
 
-        {success && (
-          <p
-            role="status"
-            className="rounded-xl border border-green-100 bg-green-50 px-4 py-3 text-sm text-green-700"
-          >
-            {success}
-          </p>
-        )}
+          {success && (
+            <p
+              role="status"
+              className="rounded-xl border border-green-100 bg-green-50 px-4 py-3 text-sm text-green-700"
+            >
+              {success}
+            </p>
+          )}
 
-        {/* SAVE BUTTON */}
-        <div className="flex justify-end">
-          <button
-            type="submit"
-            disabled={saving}
-            className="rounded-xl bg-primary px-6 py-3 text-sm font-medium text-white shadow-sm transition hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-60"
-          >
-            {saving ? "Saving changes..." : "Save changes"}
-          </button>
-        </div>
-
-      </form>
-    </div>
-  </main>
-);
-
+          {/* SAVE BUTTON */}
+          <div className="flex justify-end">
+            <button
+              type="submit"
+              disabled={saving}
+              className="rounded-xl bg-primary px-6 py-3 text-sm font-medium text-white shadow-sm transition hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              {saving ? "Saving changes..." : "Save changes"}
+            </button>
+          </div>
+        </form>
+      </div>
+    </main>
+  );
 }
 
 export default Profile;

@@ -1,5 +1,4 @@
 import { useLocation, useNavigate } from "react-router-dom";
-
 import yellowLineVideo from "../../assets/yellow_line_loop.webm";
 import { useSignup } from "../../hooks/auth/useSignup";
 
@@ -28,6 +27,7 @@ function SignupPage() {
     handleSubmit,
   } = useSignup();
 
+  // DESIGN
   return (
     <main className="relative min-h-screen overflow-hidden bg-[#EAF2F9] flex items-center justify-center px-4 py-8">
       <video

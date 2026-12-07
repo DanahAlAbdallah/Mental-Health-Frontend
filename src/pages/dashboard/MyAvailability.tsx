@@ -1,5 +1,6 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Link } from "react-router-dom";
+import useAvailability from "../../hooks/dashboard/useAvailability";
 import {
   CalendarClock,
   CalendarPlus,
@@ -10,80 +11,20 @@ import {
   Trash2,
   type LucideIcon,
 } from "lucide-react";
-import { createSlot, deleteSlot, fetchMySlots } from "../../api/availability";
 import type { AvailabilitySlot } from "../../types";
-
-// ---------- HELPERS ----------
-
-function formatLocal(d: Date): string {
-  const month = String(d.getMonth() + 1).padStart(2, "0");
-  const day = String(d.getDate()).padStart(2, "0");
-  return `${d.getFullYear()}-${month}-${day}`;
-}
-
-function todayString(): string {
-  return formatLocal(new Date());
-}
-
-// ADD DAYS TO A YYYY-MM-DD DATE (LOCAL TIME, SO NO DAY SHIFTS)
-function addDays(date: string, days: number): string {
-  const d = new Date(`${date}T00:00:00`);
-  d.setDate(d.getDate() + days);
-  return formatLocal(d);
-}
-
-// "09:30" + 60 -> "10:30". RETURNS null IF IT PASSES MIDNIGHT
-function addMinutes(time: string, minutes: number): string | null {
-  const [h, m] = time.split(":").map(Number);
-  const total = (h ?? 0) * 60 + (m ?? 0) + minutes;
-  if (total >= 24 * 60) return null;
-  const hh = String(Math.floor(total / 60)).padStart(2, "0");
-  const mm = String(total % 60).padStart(2, "0");
-  return `${hh}:${mm}`;
-}
-
-function minutesBetween(start: string, end: string): number {
-  const [sh, sm] = start.split(":").map(Number);
-  const [eh, em] = end.split(":").map(Number);
-  return (eh ?? 0) * 60 + (em ?? 0) - ((sh ?? 0) * 60 + (sm ?? 0));
-}
-
-function dayLabel(date: string): string {
-  const today = todayString();
-  if (date === today) return "Today";
-  if (date === addDays(today, 1)) return "Tomorrow";
-  return new Date(`${date}T00:00:00`).toLocaleDateString(undefined, {
-    weekday: "long",
-  });
-}
-
-function fullDate(date: string): string {
-  return new Date(`${date}T00:00:00`).toLocaleDateString(undefined, {
-    day: "numeric",
-    month: "long",
-    year: "numeric",
-  });
-}
-
-function shortDate(date: string): string {
-  return new Date(`${date}T00:00:00`).toLocaleDateString(undefined, {
-    weekday: "short",
-    day: "numeric",
-    month: "short",
-  });
-}
-
-const DURATIONS = [30, 45, 60, 90];
-const REPEATS = [
-  { weeks: 1, label: "Just once" },
-  { weeks: 2, label: "2 weeks" },
-  { weeks: 4, label: "4 weeks" },
-  { weeks: 8, label: "8 weeks" },
-];
-
-type Filter = "all" | "available" | "booked";
-
-// ---------- SMALL COMPONENTS ----------
+import {
+  addDays,
+  addMinutes,
+  dayLabel,
+  fullDate,
+  isPastTime,
+  minutesBetween,
+  shortDate,
+  todayString,
+  DURATIONS,
+  REPEATS,
+  type Filter,
+} from "../../utils/availabilityUtils";
 
 function Stat({
   icon: Icon,
@@ -135,35 +76,10 @@ function Chip({
   );
 }
 
-function isPastTime(
-  date: string,
-  hour: number,
-  minute: number,
-  period: string,
-): boolean {
-  if (date < todayString()) return true;
-  if (date > todayString()) return false;
-
-  const hour24 = (hour % 12) + (period === "PM" ? 12 : 0);
-  const selectedMinutes = hour24 * 60 + minute;
-
-  const now = new Date();
-  const currentMinutes = now.getHours() * 60 + now.getMinutes();
-
-  return selectedMinutes <= currentMinutes;
-}
-
 // ---------- PAGE ----------
 
 function MyAvailability() {
-  const [slots, setSlots] = useState<AvailabilitySlot[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState("");
-  const [formError, setFormError] = useState("");
-  const [success, setSuccess] = useState("");
   const [filter, setFilter] = useState<Filter>("all");
-
   const [date, setDate] = useState(todayString());
   const [startTime, setStartTime] = useState("");
   const [hour, setHour] = useState("");
@@ -171,51 +87,18 @@ function MyAvailability() {
   const [period, setPeriod] = useState("");
   const [duration, setDuration] = useState(60);
   const [weeks, setWeeks] = useState(1);
-
-  function updateStartTime(
-    nextHour: string,
-    nextMinute: string,
-    nextPeriod: string,
-  ) {
-    if (!nextHour || !nextMinute || !nextPeriod) {
-      setStartTime("");
-      return false;
-    }
-
-    if (isPastTime(date, Number(nextHour), Number(nextMinute), nextPeriod)) {
-      setFormError("Please choose a future time.");
-      setStartTime("");
-      return false;
-    }
-
-    const hour24 = (Number(nextHour) % 12) + (nextPeriod === "PM" ? 12 : 0);
-
-    setFormError("");
-    setStartTime(`${String(hour24).padStart(2, "0")}:${nextMinute}`);
-
-    return true;
-  }
-
-  // LOAD ALL MY SLOTS (BOOKED OR NOT)
-  useEffect(() => {
-    let active = true;
-
-    fetchMySlots()
-      .then((data) => {
-        if (active) setSlots(data);
-      })
-      .catch(() => {
-        if (active) setError("We couldn't load your availability.");
-      })
-      .finally(() => {
-        if (active) setLoading(false);
-      });
-
-    return () => {
-      active = false;
-    };
-  }, []);
-
+  const {
+    slots,
+    loading,
+    saving,
+    error,
+    formError,
+    success,
+    setFormError,
+    setSuccess,
+    addSlots,
+    removeSlot,
+  } = useAvailability();
   const endTime = startTime ? addMinutes(startTime, duration) : null;
   const isPastSelectedTime =
     date === todayString() &&
@@ -235,9 +118,9 @@ function MyAvailability() {
     if (date < todayString()) {
       return setFormError("You cannot add availability for a past date.");
     }
-
     if (!startTime) return setFormError("Please choose a start time");
     if (!endTime) return setFormError("This session would run past midnight");
+
     if (date === todayString()) {
       const now = new Date();
       const nowTime = `${String(now.getHours()).padStart(2, "0")}:${String(
@@ -248,86 +131,32 @@ function MyAvailability() {
       }
     }
 
-    const dates = Array.from({ length: weeks }, (_, i) => addDays(date, i * 7));
-
-    setSaving(true);
-
-    const working = [...slots];
-    const added: AvailabilitySlot[] = [];
-    const skipped: string[] = [];
-
-    for (const d of dates) {
-      const overlaps = working.some(
-        (s) => s.date === d && startTime < s.endTime && endTime > s.startTime,
-      );
-      if (overlaps) {
-        skipped.push(shortDate(d));
-        continue;
-      }
-
-      try {
-        const created = await createSlot({ date: d, startTime, endTime });
-        working.push(created);
-        added.push(created);
-      } catch {
-        skipped.push(shortDate(d));
-      }
+    const added = await addSlots(date, startTime, endTime, weeks);
+    if (added) {
+      setStartTime("");
+      setHour("");
+      setMinute("");
+      setPeriod("");
     }
-
-    setSlots(working);
-    setSaving(false);
-
-    if (added.length === 0) {
-      setFormError(
-        skipped.length > 0
-          ? `Nothing was added. It overlaps with existing slots on: ${skipped.join(", ")}.`
-          : "We couldn't add the slot.",
-      );
-      return;
-    }
-
-    setSuccess(
-      `Added ${added.length} slot${added.length === 1 ? "" : "s"}.` +
-        (skipped.length > 0
-          ? ` Skipped (overlap or error): ${skipped.join(", ")}.`
-          : ""),
-    );
-    setStartTime("");
-    setHour("");
-    setMinute("");
-    setPeriod("");
   }
 
+  // DELETE AVAILABILITY SLOT
   async function handleDelete(id: string) {
     if (!window.confirm("Delete this slot?")) return;
-    setError("");
-
-    try {
-      await deleteSlot(id);
-      setSlots((prev) => prev.filter((s) => s.id !== id));
-    } catch (err) {
-      setError(
-        err instanceof Error ? err.message : "We couldn't delete the slot",
-      );
-    }
+    await removeSlot(id);
   }
 
-  // ---------- DERIVED DATA ----------
   const today = todayString();
-
   const upcoming = slots
     .filter((s) => s.date >= today)
     .sort((a, b) =>
       `${a.date} ${a.startTime}`.localeCompare(`${b.date} ${b.startTime}`),
     );
-
   const availableCount = upcoming.filter((s) => !s.isBooked).length;
   const bookedCount = upcoming.filter((s) => s.isBooked).length;
-
   const visible = upcoming.filter((s) =>
     filter === "all" ? true : filter === "booked" ? s.isBooked : !s.isBooked,
   );
-
   const grouped = visible.reduce<Record<string, AvailabilitySlot[]>>(
     (acc, slot) => {
       (acc[slot.date] ??= []).push(slot);
@@ -335,16 +164,15 @@ function MyAvailability() {
     },
     {},
   );
-
   const filters: { id: Filter; label: string; count: number }[] = [
     { id: "all", label: "All", count: upcoming.length },
     { id: "available", label: "Available", count: availableCount },
     { id: "booked", label: "Booked", count: bookedCount },
   ];
-
   const inputClass =
     "w-full rounded-xl border border-border bg-background px-4 py-2.5 text-heading outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/20";
 
+  // DESIGN
   return (
     <div className="space-y-6">
       {/* HEADER */}

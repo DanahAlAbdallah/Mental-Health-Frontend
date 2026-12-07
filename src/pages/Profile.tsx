@@ -14,6 +14,7 @@ import {
   isValidPhoneNumber,
   type CountryCode,
 } from "libphonenumber-js";
+import ProfileSkeleton from "../components/Shimmer/myProfileShimmer";
 
 type ProfileForm = {
   name: string;
@@ -280,13 +281,7 @@ function Profile() {
     }
   }
   // LOADING STATE
-  if (loading) {
-    return (
-      <main className="mx-auto max-w-3xl px-4 py-16">
-        <p className="text-center text-muted">Loading your profile...</p>
-      </main>
-    );
-  }
+if (loading) return <ProfileSkeleton />;
 
   // NOT LOGGED IN
   if (!user) {

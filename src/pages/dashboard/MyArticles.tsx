@@ -9,14 +9,13 @@ import {
   Search,
   Trash2,
 } from "lucide-react";
-
 import { useMyArticles } from "../../hooks/dashboard/useMyArticles";
 import { excerpt, readingTime, formatDate } from "../../utils/articleHelpers";
 import {
   Stat,
   IconAction,
   ArticlesSkeleton,
-} from "../../components/articlesDashboard/ArticleComponents";
+} from "../../components/Shimmer/ArticleComponents";
 
 function MyArticles() {
   const {
@@ -31,14 +30,13 @@ function MyArticles() {
     handleDelete,
   } = useMyArticles();
 
+  // LOADING SHIMMER
   if (loading) return <ArticlesSkeleton />;
 
-  // ---------- DERIVED DATA ----------
   const categories = [
     "All",
     ...Array.from(new Set(articles.map((a) => a.category))).sort(),
   ];
-
   const query = search.trim().toLowerCase();
   const visible = articles.filter((a) => {
     const matchesCategory = category === "All" || a.category === category;
@@ -53,6 +51,7 @@ function MyArticles() {
     ? formatDate(articles[0].createdAt)
     : "No articles yet";
 
+  // DESIGN
   return (
     <div className="space-y-6">
       {/* HEADER */}

@@ -25,6 +25,7 @@ export default function ArticleDetailPage() {
   const { article, related, loading, progress, copied, copyLink } =
     useArticleDetail(id);
 
+  // LOADING SHIMMER
   if (loading) {
     return (
       <div className="min-h-screen bg-white px-4 py-10 sm:px-6">
@@ -43,6 +44,7 @@ export default function ArticleDetailPage() {
     );
   }
 
+  // ARTICLE NOT FOUND
   if (!article) {
     return (
       <div className="flex min-h-[60vh] flex-col items-center justify-center gap-3 px-4 text-center">
@@ -65,6 +67,7 @@ export default function ArticleDetailPage() {
 
   const paragraphs = toParagraphs(article.content);
 
+  // DESIGN
   return (
     <div className="min-h-screen bg-white">
       {/* READING PROGRESS */}

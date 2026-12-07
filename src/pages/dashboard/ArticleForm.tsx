@@ -16,8 +16,10 @@ function ArticleForm() {
     handleCancel,
   } = useArticleForm();
 
+  // LOADING
   if (loading) return <p className="text-muted">Loading...</p>;
 
+  // ADD ARTICLE
   return (
     <div className="mx-auto max-w-3xl">
       {/* Header Section */}

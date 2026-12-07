@@ -6,9 +6,8 @@ import { useAuth } from "../../context/AuthContext";
 import { useArticlesPage } from "../../hooks/articles/useArticlesPage";
 import { Pagination } from "../../components/Pagination";
 
-
 function ArticlesPage() {
-    const {
+  const {
     articles,
     loading,
     error,
@@ -18,11 +17,10 @@ function ArticlesPage() {
     totalPages,
     setCurrentPage,
   } = useArticlesPage();
-
   const [toast, setToast] = useState<string | null>(null);
   const location = useLocation();
   const { user } = useAuth();
-
+  const canAddArticle = user?.role === "therapist" || user?.role === "admin";
 
   useEffect(() => {
     const state = location.state as { message?: string } | null;
@@ -32,8 +30,7 @@ function ArticlesPage() {
     }
   }, [location.state]);
 
-  const canAddArticle = user?.role === "therapist" || user?.role === "admin";
-
+  // DESIGN
   return (
     <div className="min-h-screen bg-white px-4 py-10 sm:px-6 lg:px-10">
       <div className="mx-auto max-w-6xl space-y-8">

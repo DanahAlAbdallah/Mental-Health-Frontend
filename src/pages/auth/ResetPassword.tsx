@@ -1,7 +1,6 @@
 import { Link } from "react-router-dom";
 import { useResetPassword } from "../../hooks/auth/useResetPassword";
 
-
 export default function ResetPassword() {
   const {
     password,
@@ -14,6 +13,7 @@ export default function ResetPassword() {
     handleSubmit,
   } = useResetPassword();
 
+  // DESIGN
   return (
     <div className="flex min-h-screen items-center justify-center bg-[#f0f7fc] px-4 text-[#33363a]">
       {/* Subtle warm sunshine accent glow */}

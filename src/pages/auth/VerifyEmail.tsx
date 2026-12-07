@@ -6,40 +6,34 @@ export default function VerifyEmail() {
   const location = useLocation();
   const navigate = useNavigate();
   const { verifyEmail } = useAuth();
-
   const [message, setMessage] = useState("Verifying your email...");
   const [error, setError] = useState("");
 
   useEffect(() => {
     async function handleVerification() {
       const params = new URLSearchParams(location.search);
-
       const token = params.get("token");
       const returnTo =
         params.get("returnTo") === "/therapists" ? "/therapists" : "/";
-
       if (!token) {
         setError("Verification token is missing.");
         setMessage("");
         return;
       }
-
       try {
         await verifyEmail(token);
         navigate(returnTo, { replace: true });
       } catch (err) {
         setError(
-          err instanceof Error
-            ? err.message
-            : "Email verification failed.",
+          err instanceof Error ? err.message : "Email verification failed.",
         );
         setMessage("");
       }
     }
-
     handleVerification();
   }, [location.search, verifyEmail, navigate]);
 
+  // DESIGN
   return (
     <div className="min-h-screen flex items-center justify-center">
       <div className="text-center">

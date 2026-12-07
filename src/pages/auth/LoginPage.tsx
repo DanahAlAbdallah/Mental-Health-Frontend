@@ -1,6 +1,5 @@
 import { useLocation, useNavigate } from "react-router-dom";
 import { Link } from "react-router-dom";
-
 import yellowLineVideo from "../../assets/yellow_line_loop.webm";
 import { useLogin } from "../../hooks/auth/useLogin";
 
@@ -20,6 +19,7 @@ function LoginPage() {
     handleLogin,
   } = useLogin();
 
+  // DESIGN
   return (
     <main className="relative h-screen overflow-hidden bg-[#EAF2F9] flex items-center justify-center px-4">
       <video
@@ -138,7 +138,7 @@ function LoginPage() {
             Don't have an account?{" "}
             <button
               type="button"
-             onClick={() => navigate("/signup", { state: location.state })}
+              onClick={() => navigate("/signup", { state: location.state })}
               className="font-semibold text-heading hover:text-primary-hover transition cursor-pointer"
             >
               Create one
